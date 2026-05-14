@@ -1,0 +1,1372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>ZAR GOV True Bootstrap Workbench</title>
+<style>
+:root {
+  --bg:#020202; --panel:#0b0b0b; --panel2:#121212; --line:#303030;
+  --text:#f2f2f2; --muted:#9a9a9a; --amber:#ffbf00; --green:#00ff85;
+  --cyan:#00d7ff; --red:#ff4b4b; --orange:#ff8a00; --blue:#4ea1ff;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,Helvetica,sans-serif;font-size:13px}
+.top{height:52px;background:#000;border-bottom:1px solid #333;display:flex;align-items:center;gap:14px;padding:0 16px;position:sticky;top:0;z-index:20}
+.logo{background:var(--amber);color:#000;font-weight:900;padding:7px 10px;letter-spacing:.08em}
+.title{font-size:16px;font-weight:800} .muted{color:var(--muted)} .green{color:var(--green)} .amber{color:var(--amber)} .red{color:var(--red)} .cyan{color:var(--cyan)}
+.layout{display:grid;grid-template-columns:320px 1fr;gap:12px;padding:12px}
+.sidebar,.panel{background:var(--panel);border:1px solid var(--line);padding:12px}
+.sidebar{min-height:calc(100vh - 76px)}
+.main{display:grid;gap:12px}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;margin:0 0 9px;color:#fff;border-left:4px solid var(--amber);padding-left:8px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.kpi{background:linear-gradient(180deg,#151515,#090909);border:1px solid #292929;padding:10px;min-height:76px}
+.kpi .k{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.kpi .v{font-size:22px;font-weight:900;margin-top:7px;font-variant-numeric:tabular-nums}
+.kpi .s{font-size:11px;color:var(--muted);margin-top:4px}
+input,select,button{width:100%;background:#050505;border:1px solid #3a3a3a;color:var(--text);padding:9px;margin:5px 0;font-size:12px}
+button{background:var(--amber);color:#000;font-weight:900;cursor:pointer;text-transform:uppercase}
+button.secondary{background:#111;color:#eee;border-color:#444}
+.explain{background:#070707;border:1px solid #292929;border-left:4px solid var(--amber);padding:11px 13px;line-height:1.5;color:#d7d7d7}
+.explain ul{margin:8px 0 0 18px;padding:0} .explain li{margin:4px 0}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:6px 7px;border-bottom:1px solid #222;text-align:right;white-space:nowrap}
+th{position:sticky;top:0;background:#040404;color:var(--amber);font-size:11px;text-transform:uppercase;z-index:1}
+td:first-child,th:first-child{text-align:left} tr:hover{background:#181818}
+.scroll{max-height:430px;overflow:auto;border:1px solid #252525}
+.badge{border:1px solid #555;background:#000;padding:2px 6px;color:#fff}
+.chart{background:#050505;border:1px solid #282828;width:100%;height:330px;display:block}
+.status{padding:10px;border:1px solid #333;background:#080808;margin-bottom:10px;line-height:1.45}
+.ok{border-left:4px solid var(--green)} .warn{border-left:4px solid var(--orange)} .bad{border-left:4px solid var(--red)}
+.small{font-size:11px;color:var(--muted);line-height:1.4}
+code{color:var(--amber)}
+@media(max-width:1100px){.layout,.grid2,.grid3,.grid4{grid-template-columns:1fr}.sidebar{min-height:auto}}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="logo">ZAR GOV</div>
+  <div class="title">True Settlement-Date Bootstrap Workbench</div>
+  <div class="muted">Offline · sequential bootstrap · AIP repricing target</div>
+</div>
+
+<div class="layout">
+  <aside class="sidebar">
+    <h2>Controls</h2>
+    <label class="small">Selected bond</label>
+    <select id="bondSelect" onchange="renderAll()"></select>
+
+    <label class="small">Bond table bucket</label>
+    <select id="bucketFilter" onchange="renderAll()">
+      <option value="ALL">All nominal bonds</option>
+      <option value="SHORT">Short &lt; 5Y</option>
+      <option value="BELLY">Belly 5Y - 12Y</option>
+      <option value="LONG">Long 12Y+</option>
+    </select>
+
+    <label class="small">Trade date</label>
+    <input id="tradeDate" type="date" value="2026-05-13" onchange="rebuildFromInputs()"/>
+
+    <label class="small">Settlement date</label>
+    <input id="settlementDate" type="date" value="2026-05-18" onchange="rebuildFromInputs()"/>
+
+    <label class="small">Curve horizon</label>
+    <select id="horizon" onchange="renderAll()">
+      <option value="VALID">Valid curve to R2048</option>
+      <option value="20">20Y view</option>
+      <option value="10">10Y view</option>
+      <option value="5">5Y view</option>
+    </select>
+
+    <label class="small">Cash-flow view</label>
+    <select id="cfView" onchange="renderAll()">
+      <option value="future">Future cash flows</option>
+      <option value="all">All stored coupon dates</option>
+    </select>
+
+    <button onclick="exportCSV('df')">Export daily DFs</button>
+    <button onclick="exportCSV('recon')">Export PV recon</button>
+    <button onclick="exportCSV('cashflows')">Export selected CFs</button>
+    <button class="secondary" onclick="exportCSV('nodes')">Export bootstrap nodes</button>
+
+    <div class="explain" style="margin-top:10px">
+      <b>Critical fix:</b> this version bootstraps discount factors from the settlement date and only up to R2048, and charts are clipped to the last valid accepted bootstrapped maturity. Any node that breaks monotonic discount factors is rejected. Each accepted bond maturity DF is solved so that
+      <code>Σ CF × DF(settle→CF) = BESA AIP</code>. That is the near-perfect repricing check you wanted.
+    </div>
+  </aside>
+
+  <main class="main">
+    <section class="grid4">
+      <div class="kpi"><div class="k">Trade date</div><div class="v" id="kTrade"></div><div class="s">MTM date</div></div>
+      <div class="kpi"><div class="k">Settlement</div><div class="v" id="kSettle"></div><div class="s">T+3 SA business days</div></div>
+      <div class="kpi"><div class="k">Max abs error</div><div class="v" id="kMaxErr"></div><div class="s">AIP - bootstrapped PV</div></div>
+      <div class="kpi"><div class="k">Selected error</div><div class="v" id="kSelErr"></div><div class="s">selected bond residual</div></div>
+    </section>
+
+    <section class="panel">
+      <h2>Bootstrap methodology</h2>
+      <div class="explain">
+        This dashboard now follows the practical QuantLib concept more closely. In Python, <code>FixedRateBondHelper</code> uses the quoted clean price
+        and bond cash flows to solve the term structure so that input instruments reprice. In this offline browser version, the same idea is implemented
+        explicitly:
+        <ul>
+          <li>Calculate BESA-style <b>AIP</b>, accrued interest and clean price from the supplied MTM yield and explicit coupon schedule.</li>
+          <li>Use T-bills as short discount-factor anchors from settlement date.</li>
+          <li>Process bonds in maturity order. For each bond, solve the maturity discount factor using bisection so that future cash-flow PV equals AIP.</li>
+          <li>For coupon dates between known nodes, use log-linear discount-factor interpolation.</li>
+          <li>The PV reconciliation table should therefore show near-zero residuals, apart from tiny numerical tolerances.</li>
+          <li><b>Universe:</b> this version attempts to bootstrap up to <b>R2048</b>. If R2048 breaks discount-factor monotonicity it is rejected and shown in the failed-node diagnostics. R2053 remains excluded.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="grid2">
+      <div class="panel"><h2>Bootstrapped spot zero curve</h2><svg id="zeroChart" class="chart"></svg></div>
+      <div class="panel"><h2>Bootstrapped discount factors</h2><svg id="dfChart" class="chart"></svg></div>
+    </section>
+
+    <section class="grid2">
+      <div class="panel"><h2>AIP vs bootstrapped PV</h2><svg id="aipPvChart" class="chart"></svg></div>
+      <div class="panel"><h2>Repricing error: AIP - PV</h2><svg id="errChart" class="chart"></svg></div>
+    </section>
+
+    <section class="panel">
+      <h2>Selected bond cash-flow ladder</h2>
+      <div id="selectedStatus" class="status"></div>
+      <div class="grid3" id="selectedMetrics"></div>
+      <div class="grid2" style="margin-top:12px">
+        <div><h2>PV by cash-flow date</h2><svg id="cfPvChart" class="chart"></svg></div>
+        <div><h2>Cumulative PV vs AIP</h2><svg id="cumPvChart" class="chart"></svg></div>
+      </div>
+      <div class="scroll" style="margin-top:10px"><table id="cashflowTable"></table></div>
+    </section>
+
+    <section class="grid2">
+      <div class="panel"><h2>PV reconciliation table</h2><div class="scroll"><table id="reconTable"></table></div></div>
+      <div class="panel"><h2>Bootstrap nodes</h2><div class="scroll"><table id="nodeTable"></table></div></div>
+    </section>
+
+    <section class="panel">
+      <h2>Excluded terminal bond diagnostic</h2>
+      <div class="explain">
+        R2053 is outside the requested R2048 bootstrap universe. It is shown here only as a diagnostic. If it is forced into a purely sequential
+        log-discount-factor bootstrap after R2048, the terminal node can imply an unstable long-end forward shape because the R2053 yield is lower
+        than R2048 and the coupon is high. A production JSE-style curve would handle this with its official constituent set and interpolation/smoothing rules.
+      </div>
+      <div class="scroll"><table id="excludedTable"></table></div>
+    </section>
+
+    <section class="panel">
+      <h2>Failed / rejected bootstrap nodes</h2>
+      <div class="explain">
+        These instruments were not inserted into the curve because they would force a non-monotone discount-factor curve or could not be solved inside a valid discount-factor bracket.
+        This protects the charts from displaying an arbitrage curve.
+      </div>
+      <div class="scroll"><table id="failedTable"></table></div>
+    </section>
+
+    <section class="grid2">
+      <div class="panel"><h2>Bond monitor</h2><div class="scroll"><table id="bondTable"></table></div></div>
+      <div class="panel"><h2>Daily zero/discount factor table</h2><div class="scroll"><table id="dfTable"></table></div></div>
+    </section>
+  </main>
+</div>
+
+<script>
+const rbondData = {
+  "R2030": {
+    "maturity": "2030-01-31",
+    "coupon": 8.0,
+    "yield": 8.1,
+    "coupon_dates": [
+      "2014-01-31",
+      "2014-07-31",
+      "2015-01-31",
+      "2015-07-31",
+      "2016-01-31",
+      "2016-07-31",
+      "2017-01-31",
+      "2017-07-31",
+      "2018-01-31",
+      "2018-07-31",
+      "2019-01-31",
+      "2019-07-31",
+      "2020-01-31",
+      "2020-07-31",
+      "2021-01-31",
+      "2021-07-31",
+      "2022-01-31",
+      "2022-07-31",
+      "2023-01-31",
+      "2023-07-31",
+      "2024-01-31",
+      "2024-07-31",
+      "2025-01-31",
+      "2025-07-31",
+      "2026-01-31",
+      "2026-07-31",
+      "2027-01-31",
+      "2027-07-31",
+      "2028-01-31",
+      "2028-07-31",
+      "2029-01-31",
+      "2029-07-31",
+      "2030-01-31"
+    ]
+  },
+  "R213": {
+    "maturity": "2031-02-28",
+    "coupon": 7.0,
+    "yield": 8.255,
+    "coupon_dates": [
+      "2010-08-31",
+      "2011-02-28",
+      "2011-08-31",
+      "2012-02-29",
+      "2012-08-31",
+      "2013-02-28",
+      "2013-08-31",
+      "2014-02-28",
+      "2014-08-31",
+      "2015-02-28",
+      "2015-08-31",
+      "2016-02-29",
+      "2016-08-31",
+      "2017-02-28",
+      "2017-08-31",
+      "2018-02-28",
+      "2018-08-31",
+      "2019-02-28",
+      "2019-08-31",
+      "2020-02-29",
+      "2020-08-31",
+      "2021-02-28",
+      "2021-08-31",
+      "2022-02-28",
+      "2022-08-31",
+      "2023-02-28",
+      "2023-08-31",
+      "2024-02-29",
+      "2024-08-31",
+      "2025-02-28",
+      "2025-08-31",
+      "2026-02-28",
+      "2026-08-31",
+      "2027-02-28",
+      "2027-08-31",
+      "2028-02-29",
+      "2028-08-31",
+      "2029-02-28",
+      "2029-08-31",
+      "2030-02-28",
+      "2030-08-31",
+      "2031-02-28"
+    ]
+  },
+  "R2032": {
+    "maturity": "2032-03-31",
+    "coupon": 8.25,
+    "yield": 8.395,
+    "coupon_dates": [
+      "2014-09-30",
+      "2015-03-31",
+      "2015-09-30",
+      "2016-03-31",
+      "2016-09-30",
+      "2017-03-31",
+      "2017-09-30",
+      "2018-03-31",
+      "2018-09-30",
+      "2019-03-31",
+      "2019-09-30",
+      "2020-03-31",
+      "2020-09-30",
+      "2021-03-31",
+      "2021-09-30",
+      "2022-03-31",
+      "2022-09-30",
+      "2023-03-31",
+      "2023-09-30",
+      "2024-03-31",
+      "2024-09-30",
+      "2025-03-31",
+      "2025-09-30",
+      "2026-03-31",
+      "2026-09-30",
+      "2027-03-31",
+      "2027-09-30",
+      "2028-03-31",
+      "2028-09-30",
+      "2029-03-31",
+      "2029-09-30",
+      "2030-03-31",
+      "2030-09-30",
+      "2031-03-31",
+      "2031-09-30",
+      "2032-03-31"
+    ]
+  },
+  "R2033": {
+    "maturity": "2033-03-31",
+    "coupon": 10.0,
+    "yield": 8.51,
+    "coupon_dates": [
+      "2024-03-31",
+      "2024-09-30",
+      "2025-03-31",
+      "2025-09-30",
+      "2026-03-31",
+      "2026-09-30",
+      "2027-03-31",
+      "2027-09-30",
+      "2028-03-31",
+      "2028-09-30",
+      "2029-03-31",
+      "2029-09-30",
+      "2030-03-31",
+      "2030-09-30",
+      "2031-03-31",
+      "2031-09-30",
+      "2032-03-31",
+      "2032-09-30",
+      "2033-03-31"
+    ]
+  },
+  "R2035": {
+    "maturity": "2035-02-28",
+    "coupon": 8.875,
+    "yield": 8.7,
+    "coupon_dates": [
+      "2015-08-31",
+      "2016-02-29",
+      "2016-08-31",
+      "2017-02-28",
+      "2017-08-31",
+      "2018-02-28",
+      "2018-08-31",
+      "2019-02-28",
+      "2019-08-31",
+      "2020-02-29",
+      "2020-08-31",
+      "2021-02-28",
+      "2021-08-31",
+      "2022-02-28",
+      "2022-08-31",
+      "2023-02-28",
+      "2023-08-31",
+      "2024-02-29",
+      "2024-08-31",
+      "2025-02-28",
+      "2025-08-31",
+      "2026-02-28",
+      "2026-08-31",
+      "2027-02-28",
+      "2027-08-31",
+      "2028-02-29",
+      "2028-08-31",
+      "2029-02-28",
+      "2029-08-31",
+      "2030-02-28",
+      "2030-08-31",
+      "2031-02-28",
+      "2031-08-31",
+      "2032-02-29",
+      "2032-08-31",
+      "2033-02-28",
+      "2033-08-31",
+      "2034-02-28",
+      "2034-08-31",
+      "2035-02-28"
+    ]
+  },
+  "R209": {
+    "maturity": "2036-03-31",
+    "coupon": 6.25,
+    "yield": 8.855,
+    "coupon_dates": [
+      "2006-09-30",
+      "2007-03-31",
+      "2007-09-30",
+      "2008-03-31",
+      "2008-09-30",
+      "2009-03-31",
+      "2009-09-30",
+      "2010-03-31",
+      "2010-09-30",
+      "2011-03-31",
+      "2011-09-30",
+      "2012-03-31",
+      "2012-09-30",
+      "2013-03-31",
+      "2013-09-30",
+      "2014-03-31",
+      "2014-09-30",
+      "2015-03-31",
+      "2015-09-30",
+      "2016-03-31",
+      "2016-09-30",
+      "2017-03-31",
+      "2017-09-30",
+      "2018-03-31",
+      "2018-09-30",
+      "2019-03-31",
+      "2019-09-30",
+      "2020-03-31",
+      "2020-09-30",
+      "2021-03-31",
+      "2021-09-30",
+      "2022-03-31",
+      "2022-09-30",
+      "2023-03-31",
+      "2023-09-30",
+      "2024-03-31",
+      "2024-09-30",
+      "2025-03-31",
+      "2025-09-30",
+      "2026-03-31",
+      "2026-09-30",
+      "2027-03-31",
+      "2027-09-30",
+      "2028-03-31",
+      "2028-09-30",
+      "2029-03-31",
+      "2029-09-30",
+      "2030-03-31",
+      "2030-09-30",
+      "2031-03-31",
+      "2031-09-30",
+      "2032-03-31",
+      "2032-09-30",
+      "2033-03-31",
+      "2033-09-30",
+      "2034-03-31",
+      "2034-09-30",
+      "2035-03-31",
+      "2035-09-30",
+      "2036-03-31"
+    ]
+  },
+  "R2037": {
+    "maturity": "2037-01-31",
+    "coupon": 8.5,
+    "yield": 9.02,
+    "coupon_dates": [
+      "2013-07-31",
+      "2014-01-31",
+      "2014-07-31",
+      "2015-01-31",
+      "2015-07-31",
+      "2016-01-31",
+      "2016-07-31",
+      "2017-01-31",
+      "2017-07-31",
+      "2018-01-31",
+      "2018-07-31",
+      "2019-01-31",
+      "2019-07-31",
+      "2020-01-31",
+      "2020-07-31",
+      "2021-01-31",
+      "2021-07-31",
+      "2022-01-31",
+      "2022-07-31",
+      "2023-01-31",
+      "2023-07-31",
+      "2024-01-31",
+      "2024-07-31",
+      "2025-01-31",
+      "2025-07-31",
+      "2026-01-31",
+      "2026-07-31",
+      "2027-01-31",
+      "2027-07-31",
+      "2028-01-31",
+      "2028-07-31",
+      "2029-01-31",
+      "2029-07-31",
+      "2030-01-31",
+      "2030-07-31",
+      "2031-01-31",
+      "2031-07-31",
+      "2032-01-31",
+      "2032-07-31",
+      "2033-01-31",
+      "2033-07-31",
+      "2034-01-31",
+      "2034-07-31",
+      "2035-01-31",
+      "2035-07-31",
+      "2036-01-31",
+      "2036-07-31",
+      "2037-01-31"
+    ]
+  },
+  "R2038": {
+    "maturity": "2038-03-31",
+    "coupon": 10.875,
+    "yield": 9.11,
+    "coupon_dates": [
+      "2024-03-31",
+      "2024-09-30",
+      "2025-03-31",
+      "2025-09-30",
+      "2026-03-31",
+      "2026-09-30",
+      "2027-03-31",
+      "2027-09-30",
+      "2028-03-31",
+      "2028-09-30",
+      "2029-03-31",
+      "2029-09-30",
+      "2030-03-31",
+      "2030-09-30",
+      "2031-03-31",
+      "2031-09-30",
+      "2032-03-31",
+      "2032-09-30",
+      "2033-03-31",
+      "2033-09-30",
+      "2034-03-31",
+      "2034-09-30",
+      "2035-03-31",
+      "2035-09-30",
+      "2036-03-31",
+      "2036-09-30",
+      "2037-03-31",
+      "2037-09-30",
+      "2038-03-31"
+    ]
+  },
+  "R2039": {
+    "maturity": "2039-03-31",
+    "coupon": 9.875,
+    "yield": 9.23,
+    "coupon_dates": [
+      "2024-03-31",
+      "2024-09-30",
+      "2025-03-31",
+      "2025-09-30",
+      "2026-03-31",
+      "2026-09-30",
+      "2027-03-31",
+      "2027-09-30",
+      "2028-03-31",
+      "2028-09-30",
+      "2029-03-31",
+      "2029-09-30",
+      "2030-03-31",
+      "2030-09-30",
+      "2031-03-31",
+      "2031-09-30",
+      "2032-03-31",
+      "2032-09-30",
+      "2033-03-31",
+      "2033-09-30",
+      "2034-03-31",
+      "2034-09-30",
+      "2035-03-31",
+      "2035-09-30",
+      "2036-03-31",
+      "2036-09-30",
+      "2037-03-31",
+      "2037-09-30",
+      "2038-03-31",
+      "2038-09-30",
+      "2039-03-31"
+    ]
+  },
+  "R2040": {
+    "maturity": "2040-01-31",
+    "coupon": 9.0,
+    "yield": 9.315,
+    "coupon_dates": [
+      "2016-01-31",
+      "2016-07-31",
+      "2017-01-31",
+      "2017-07-31",
+      "2018-01-31",
+      "2018-07-31",
+      "2019-01-31",
+      "2019-07-31",
+      "2020-01-31",
+      "2020-07-31",
+      "2021-01-31",
+      "2021-07-31",
+      "2022-01-31",
+      "2022-07-31",
+      "2023-01-31",
+      "2023-07-31",
+      "2024-01-31",
+      "2024-07-31",
+      "2025-01-31",
+      "2025-07-31",
+      "2026-01-31",
+      "2026-07-31",
+      "2027-01-31",
+      "2027-07-31",
+      "2028-01-31",
+      "2028-07-31",
+      "2029-01-31",
+      "2029-07-31",
+      "2030-01-31",
+      "2030-07-31",
+      "2031-01-31",
+      "2031-07-31",
+      "2032-01-31",
+      "2032-07-31",
+      "2033-01-31",
+      "2033-07-31",
+      "2034-01-31",
+      "2034-07-31",
+      "2035-01-31",
+      "2035-07-31",
+      "2036-01-31",
+      "2036-07-31",
+      "2037-01-31",
+      "2037-07-31",
+      "2038-01-31",
+      "2038-07-31",
+      "2039-01-31",
+      "2039-07-31",
+      "2040-01-31"
+    ]
+  },
+  "R214": {
+    "maturity": "2041-02-28",
+    "coupon": 6.5,
+    "yield": 9.325,
+    "coupon_dates": [
+      "2010-08-31",
+      "2011-02-28",
+      "2011-08-31",
+      "2012-02-29",
+      "2012-08-31",
+      "2013-02-28",
+      "2013-08-31",
+      "2014-02-28",
+      "2014-08-31",
+      "2015-02-28",
+      "2015-08-31",
+      "2016-02-29",
+      "2016-08-31",
+      "2017-02-28",
+      "2017-08-31",
+      "2018-02-28",
+      "2018-08-31",
+      "2019-02-28",
+      "2019-08-31",
+      "2020-02-29",
+      "2020-08-31",
+      "2021-02-28",
+      "2021-08-31",
+      "2022-02-28",
+      "2022-08-31",
+      "2023-02-28",
+      "2023-08-31",
+      "2024-02-29",
+      "2024-08-31",
+      "2025-02-28",
+      "2025-08-31",
+      "2026-02-28",
+      "2026-08-31",
+      "2027-02-28",
+      "2027-08-31",
+      "2028-02-29",
+      "2028-08-31",
+      "2029-02-28",
+      "2029-08-31",
+      "2030-02-28",
+      "2030-08-31",
+      "2031-02-28",
+      "2031-08-31",
+      "2032-02-29",
+      "2032-08-31",
+      "2033-02-28",
+      "2033-08-31",
+      "2034-02-28",
+      "2034-08-31",
+      "2035-02-28",
+      "2035-08-31",
+      "2036-02-29",
+      "2036-08-31",
+      "2037-02-28",
+      "2037-08-31",
+      "2038-02-28",
+      "2038-08-31",
+      "2039-02-28",
+      "2039-08-31",
+      "2040-02-29",
+      "2040-08-31",
+      "2041-02-28"
+    ]
+  },
+  "R2042": {
+    "maturity": "2042-03-31",
+    "coupon": 10.125,
+    "yield": 9.42,
+    "coupon_dates": [
+      "2024-03-31",
+      "2024-09-30",
+      "2025-03-31",
+      "2025-09-30",
+      "2026-03-31",
+      "2026-09-30",
+      "2027-03-31",
+      "2027-09-30",
+      "2028-03-31",
+      "2028-09-30",
+      "2029-03-31",
+      "2029-09-30",
+      "2030-03-31",
+      "2030-09-30",
+      "2031-03-31",
+      "2031-09-30",
+      "2032-03-31",
+      "2032-09-30",
+      "2033-03-31",
+      "2033-09-30",
+      "2034-03-31",
+      "2034-09-30",
+      "2035-03-31",
+      "2035-09-30",
+      "2036-03-31",
+      "2036-09-30",
+      "2037-03-31",
+      "2037-09-30",
+      "2038-03-31",
+      "2038-09-30",
+      "2039-03-31",
+      "2039-09-30",
+      "2040-03-31",
+      "2040-09-30",
+      "2041-03-31",
+      "2041-09-30",
+      "2042-03-31"
+    ]
+  },
+  "R2044": {
+    "maturity": "2044-01-31",
+    "coupon": 8.75,
+    "yield": 9.44,
+    "coupon_dates": [
+      "2014-07-31",
+      "2015-01-31",
+      "2015-07-31",
+      "2016-01-31",
+      "2016-07-31",
+      "2017-01-31",
+      "2017-07-31",
+      "2018-01-31",
+      "2018-07-31",
+      "2019-01-31",
+      "2019-07-31",
+      "2020-01-31",
+      "2020-07-31",
+      "2021-01-31",
+      "2021-07-31",
+      "2022-01-31",
+      "2022-07-31",
+      "2023-01-31",
+      "2023-07-31",
+      "2024-01-31",
+      "2024-07-31",
+      "2025-01-31",
+      "2025-07-31",
+      "2026-01-31",
+      "2026-07-31",
+      "2027-01-31",
+      "2027-07-31",
+      "2028-01-31",
+      "2028-07-31",
+      "2029-01-31",
+      "2029-07-31",
+      "2030-01-31",
+      "2030-07-31",
+      "2031-01-31",
+      "2031-07-31",
+      "2032-01-31",
+      "2032-07-31",
+      "2033-01-31",
+      "2033-07-31",
+      "2034-01-31",
+      "2034-07-31",
+      "2035-01-31",
+      "2035-07-31",
+      "2036-01-31",
+      "2036-07-31",
+      "2037-01-31",
+      "2037-07-31",
+      "2038-01-31",
+      "2038-07-31",
+      "2039-01-31",
+      "2039-07-31",
+      "2040-01-31",
+      "2040-07-31",
+      "2041-01-31",
+      "2041-07-31",
+      "2042-01-31",
+      "2042-07-31",
+      "2043-01-31",
+      "2043-07-31",
+      "2044-01-31"
+    ]
+  },
+  "R2048": {
+    "maturity": "2048-02-28",
+    "coupon": 8.75,
+    "yield": 9.4,
+    "coupon_dates": [
+      "2012-08-31",
+      "2013-02-28",
+      "2013-08-31",
+      "2014-02-28",
+      "2014-08-31",
+      "2015-02-28",
+      "2015-08-31",
+      "2016-02-29",
+      "2016-08-31",
+      "2017-02-28",
+      "2017-08-31",
+      "2018-02-28",
+      "2018-08-31",
+      "2019-02-28",
+      "2019-08-31",
+      "2020-02-29",
+      "2020-08-31",
+      "2021-02-28",
+      "2021-08-31",
+      "2022-02-28",
+      "2022-08-31",
+      "2023-02-28",
+      "2023-08-31",
+      "2024-02-29",
+      "2024-08-31",
+      "2025-02-28",
+      "2025-08-31",
+      "2026-02-28",
+      "2026-08-31",
+      "2027-02-28",
+      "2027-08-31",
+      "2028-02-29",
+      "2028-08-31",
+      "2029-02-28",
+      "2029-08-31",
+      "2030-02-28",
+      "2030-08-31",
+      "2031-02-28",
+      "2031-08-31",
+      "2032-02-29",
+      "2032-08-31",
+      "2033-02-28",
+      "2033-08-31",
+      "2034-02-28",
+      "2034-08-31",
+      "2035-02-28",
+      "2035-08-31",
+      "2036-02-29",
+      "2036-08-31",
+      "2037-02-28",
+      "2037-08-31",
+      "2038-02-28",
+      "2038-08-31",
+      "2039-02-28",
+      "2039-08-31",
+      "2040-02-29",
+      "2040-08-31",
+      "2041-02-28",
+      "2041-08-31",
+      "2042-02-28",
+      "2042-08-31",
+      "2043-02-28",
+      "2043-08-31",
+      "2044-02-29",
+      "2044-08-31",
+      "2045-02-28",
+      "2045-08-31",
+      "2046-02-28",
+      "2046-08-31",
+      "2047-02-28",
+      "2047-08-31",
+      "2048-02-29"
+    ]
+  },
+  "R2053": {
+    "maturity": "2053-03-31",
+    "coupon": 11.625,
+    "yield": 9.32,
+    "coupon_dates": [
+      "2023-09-30",
+      "2024-03-31",
+      "2024-09-30",
+      "2025-03-31",
+      "2025-09-30",
+      "2026-03-31",
+      "2026-09-30",
+      "2027-03-31",
+      "2027-09-30",
+      "2028-03-31",
+      "2028-09-30",
+      "2029-03-31",
+      "2029-09-30",
+      "2030-03-31",
+      "2030-09-30",
+      "2031-03-31",
+      "2031-09-30",
+      "2032-03-31",
+      "2032-09-30",
+      "2033-03-31",
+      "2033-09-30",
+      "2034-03-31",
+      "2034-09-30",
+      "2035-03-31",
+      "2035-09-30",
+      "2036-03-31",
+      "2036-09-30",
+      "2037-03-31",
+      "2037-09-30",
+      "2038-03-31",
+      "2038-09-30",
+      "2039-03-31",
+      "2039-09-30",
+      "2040-03-31",
+      "2040-09-30",
+      "2041-03-31",
+      "2041-09-30",
+      "2042-03-31",
+      "2042-09-30",
+      "2043-03-31",
+      "2043-09-30",
+      "2044-03-31",
+      "2044-09-30",
+      "2045-03-31",
+      "2045-09-30",
+      "2046-03-31",
+      "2046-09-30",
+      "2047-03-31",
+      "2047-09-30",
+      "2048-03-31",
+      "2048-09-30",
+      "2049-03-31",
+      "2049-09-30",
+      "2050-03-31",
+      "2050-09-30",
+      "2051-03-31",
+      "2051-09-30",
+      "2052-03-31",
+      "2052-09-30",
+      "2053-03-31"
+    ]
+  }
+};
+const tbillsData = {
+  "TB_3M": {
+    "term": 91,
+    "yield": 0.0696,
+    "label": "3m TB"
+  },
+  "TB_6M": {
+    "term": 182,
+    "yield": 0.0744,
+    "label": "6m TB"
+  },
+  "TB_9M": {
+    "term": 273,
+    "yield": 0.0778,
+    "label": "9m TB"
+  },
+  "TB_12M": {
+    "term": 364,
+    "yield": 0.0777,
+    "label": "12m TB"
+  }
+};
+const repoRate = 0.0675;
+const face = 100;
+
+// Bootstrap universe cut-off requested: build the tradable curve only up to and including R2048.
+// R2053 remains available in the raw data if needed later, but is excluded from helper solving,
+// bond monitor, reconciliation and charts in this version.
+const BOOTSTRAP_LAST_BOND = "R2048";
+
+let nodes = [];
+let failedNodes = [];
+let dailyCurve = [];
+
+function bootstrapBondNames(){
+  const names = Object.keys(rbondData).sort((a,b)=>dt(rbondData[a].maturity)-dt(rbondData[b].maturity));
+  const cutoff = dt(rbondData[BOOTSTRAP_LAST_BOND].maturity);
+  return names.filter(k => dt(rbondData[k].maturity) <= cutoff);
+}
+function excludedBondNames(){
+  const cutoff = dt(rbondData[BOOTSTRAP_LAST_BOND].maturity);
+  return Object.keys(rbondData)
+    .sort((a,b)=>dt(rbondData[a].maturity)-dt(rbondData[b].maturity))
+    .filter(k => dt(rbondData[k].maturity) > cutoff);
+}
+function lastBootstrapDate(){
+  return dt(rbondData[BOOTSTRAP_LAST_BOND].maturity);
+}
+function lastBootstrapTerm(){
+  return tFromSettle(rbondData[BOOTSTRAP_LAST_BOND].maturity);
+}
+function isInBootstrapUniverse(name){
+  return bootstrapBondNames().includes(name);
+}
+
+function id(x){return document.getElementById(x)}
+function dt(s){return new Date(s+"T00:00:00")}
+function fmt(d){return d.toISOString().slice(0,10)}
+function days(a,b){return Math.round((b-a)/86400000)}
+function addDays(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x}
+function num(x,dp=6){return Number(x).toFixed(dp)}
+function pct(x,dp=3){return Number(x).toFixed(dp)}
+function settleDate(){return id("settlementDate").value}
+function tradeDate(){return id("tradeDate").value}
+function tFromSettle(dateStr){return days(dt(settleDate()),dt(dateStr))/365}
+function bucket(term){if(term<5)return "SHORT"; if(term<=12)return "BELLY"; return "LONG"}
+
+function init(){
+  const sel=id("bondSelect");
+  Object.keys(rbondData).sort((a,b)=>dt(rbondData[a].maturity)-dt(rbondData[b].maturity)).forEach(k=>{
+    const b=rbondData[k], o=document.createElement("option");
+    o.value=k; o.textContent=`${k} | ${b.maturity} | yld ${pct(b.yield)} | cpn ${pct(b.coupon)}`;
+    sel.appendChild(o);
+  });
+  sel.value="R2030";
+  rebuildFromInputs();
+}
+
+function lcdncd(settleStr, dateList){
+  const s=dt(settleStr); let lcd=null,ncd=null;
+  for(const ds of dateList){const d=dt(ds); if(d<s) lcd=d; if(d>=s && (!ncd || d<ncd)) ncd=d;}
+  if(!lcd || !ncd) throw new Error("LCD/NCD failed");
+  return {lcd,ncd};
+}
+
+function rBondPrice(name){
+  const b=rbondData[name], coupon=Number(b.coupon), maturity=dt(b.maturity), settle=dt(settleDate());
+  const {lcd,ncd}=lcdncd(settleDate(), b.coupon_dates);
+  const cumEx=days(settle,ncd)>10 ? 1 : 0;
+  const cpnNcd=cumEx*coupon/2;
+  const F=1/(1+Number(b.yield)/200);
+  const ncdMat=fmt(ncd)===fmt(maturity);
+  const BP=ncdMat ? days(settle,ncd)/(365/2) : days(settle,ncd)/days(lcd,ncd);
+  const BPF=ncdMat ? F/(F+BP*(1-F)) : Math.pow(F,BP);
+  const aidays=cumEx ? days(lcd,settle) : days(ncd,settle);
+  const ai=aidays/365*coupon/100*face;
+  const N=Math.round(days(ncd,maturity)/(365.25/2));
+  const aip=F!==1 ? BPF*(cpnNcd + coupon/2*F*(1-Math.pow(F,N))/(1-F) + face*Math.pow(F,N)) : cpnNcd+coupon/2*N+face;
+  return {aip, clean:aip-ai, ai, aidays, lcd:fmt(lcd), ncd:fmt(ncd), cumEx, N, BP, BPF};
+}
+
+function futureCashflows(name){
+  const b=rbondData[name], settle=dt(settleDate());
+  return b.coupon_dates.filter(ds=>dt(ds)>settle).map(ds=>{
+    const couponCF=Number(b.coupon)/100/2*face;
+    const principal=ds===b.maturity ? face : 0;
+    return {date:ds, t:tFromSettle(ds), couponCF, principal, cf:couponCF+principal};
+  });
+}
+
+function insertNode(t,df,label,type){
+  if(t < -1e-9) return;
+  const existing = nodes.find(n=>Math.abs(n.t-t)<1e-10);
+  if(existing){ existing.df=df; existing.label += ","+label; return; }
+  nodes.push({t,df,label,type});
+  nodes.sort((a,b)=>a.t-b.t);
+}
+
+function interpLogDf(t, overrideT=null, overrideDf=null){
+  let arr=nodes.slice();
+  if(overrideT!==null){
+    arr=arr.filter(n=>Math.abs(n.t-overrideT)>1e-10);
+    arr.push({t:overrideT,df:overrideDf,label:"trial",type:"trial"});
+    arr.sort((a,b)=>a.t-b.t);
+  }
+  if(t<=0) return 1;
+  for(const n of arr) if(Math.abs(n.t-t)<1e-10) return n.df;
+  if(t<arr[0].t){
+    const z=-Math.log(arr[0].df)/arr[0].t;
+    return Math.exp(-z*t);
+  }
+  for(let i=1;i<arr.length;i++){
+    if(t<arr[i].t){
+      const a=arr[i-1], b=arr[i];
+      const w=(t-a.t)/(b.t-a.t);
+      return Math.exp(Math.log(a.df)+w*(Math.log(b.df)-Math.log(a.df)));
+    }
+  }
+  const last=arr[arr.length-1], z=-Math.log(last.df)/last.t;
+  return Math.exp(-z*t);
+}
+
+function pvWithTrial(name, trialT=null, trialDf=null){
+  return futureCashflows(name).reduce((s,cf)=>s+cf.cf*interpLogDf(cf.t,trialT,trialDf),0);
+}
+
+function solveBondNode(name){
+  const cfs=futureCashflows(name), px=rBondPrice(name);
+  const T=tFromSettle(rbondData[name].maturity);
+  if(T<=0 || cfs.length===0) return null;
+
+  const prevNode = nodes[nodes.length-1];
+  const prevDf = prevNode ? prevNode.df : 1.0;
+
+  // Economic no-arbitrage guard:
+  // for positive nominal rates, maturity DF should not rise above the previous node.
+  const hi = Math.min(prevDf * 0.999999, 0.999999);
+  const lo = 1e-8;
+
+  const flo = pvWithTrial(name,T,lo)-px.aip;
+  const fhi = pvWithTrial(name,T,hi)-px.aip;
+
+  // No valid monotone positive-DF solution in [lo, previous DF].
+  if(flo*fhi > 0){
+    failedNodes.push({
+      Bond:name,
+      Maturity:rbondData[name].maturity,
+      Term:T,
+      AIP:px.aip,
+      PV_at_LowDF:pvWithTrial(name,T,lo),
+      PV_at_MaxMonotoneDF:pvWithTrial(name,T,hi),
+      PreviousNode:prevNode ? prevNode.label : "",
+      PreviousDF:prevDf,
+      Status:"FAILED_MONOTONE_BRACKET"
+    });
+    return null;
+  }
+
+  let a=lo, b=hi, fa=flo, fb=fhi;
+  for(let i=0;i<120;i++){
+    const mid=(a+b)/2, fm=pvWithTrial(name,T,mid)-px.aip;
+    if(Math.abs(fm)<1e-12){a=b=mid;break;}
+    if(fa*fm<=0){b=mid;fb=fm;} else {a=mid;fa=fm;}
+  }
+
+  const df=(a+b)/2;
+
+  // Final hard monotonic guard.
+  if(df >= prevDf){
+    failedNodes.push({
+      Bond:name,
+      Maturity:rbondData[name].maturity,
+      Term:T,
+      AIP:px.aip,
+      SolvedDF:df,
+      PreviousNode:prevNode ? prevNode.label : "",
+      PreviousDF:prevDf,
+      Status:"FAILED_DF_INCREASE"
+    });
+    return null;
+  }
+
+  insertNode(T,df,name,"Bond");
+  return df;
+}
+
+function rebuildFromInputs(){
+  nodes=[];
+  failedNodes=[];
+  insertNode(0,1,"Settlement","Settlement");
+  insertNode(1/365,1/(1+repoRate/365),"Repo","Repo");
+
+  // T-bills from settlement date, simple ACT/365.
+  Object.entries(tbillsData).forEach(([k,tb])=>{
+    const t=Number(tb.term)/365;
+    const df=1/(1+Number(tb.yield)*t);
+    insertNode(t,df,tb.label||k,"T-Bill");
+  });
+
+  bootstrapBondNames().forEach(solveBondNode);
+
+  buildDailyCurve();
+  renderAll();
+}
+
+function buildDailyCurve(){
+  dailyCurve=[];
+  const horizonValue = id("horizon").value;
+  const solved = nodes.filter(n => n.type === "Bond");
+  const maxTerm = solved.length ? solved[solved.length-1].t : lastBootstrapTerm();
+  const requestedTerm = horizonValue === "VALID" ? maxTerm : Math.min(Number(horizonValue), maxTerm);
+  const settle=dt(settleDate());
+  const maxDays = Math.max(1, Math.floor(requestedTerm * 365));
+  for(let i=1;i<=maxDays;i++){
+    const d=addDays(settle,i), t=i/365, df=interpLogDf(t), z=-Math.log(df)/t;
+    dailyCurve.push({Date:fmt(d), YearFraction:t, ZeroRatePct:z*100, DiscountFactor:df});
+  }
+}
+
+function selected(){
+  const val = id("bondSelect").value;
+  if(typeof solvedBondNames === "function" && !solvedBondNames().includes(val)){
+    const first = solvedBondNames()[0] || bootstrapBondNames()[0];
+    id("bondSelect").value = first;
+    return first;
+  }
+  return val;
+}
+
+function pvRowsForBond(name){
+  let cum=0;
+  return futureCashflows(name).map(cf=>{
+    const df=interpLogDf(cf.t), pvcf=cf.cf*df; cum+=pvcf;
+    return {Bond:name, CashflowDate:cf.date, YearFromSettlement:cf.t, CouponCF:cf.couponCF, PrincipalCF:cf.principal, Cashflow:cf.cf, DiscountFactor:df, PVCashflow:pvcf, CumPV:cum};
+  });
+}
+
+function solvedBondNames(){
+  return nodes.filter(n => n.type === "Bond").map(n => n.label.split(",")[0]);
+}
+
+function reconRows(){
+  return solvedBondNames().map(name=>{
+    const px=rBondPrice(name), pv=pvRowsForBond(name).reduce((s,r)=>s+r.PVCashflow,0);
+    const term=tFromSettle(rbondData[name].maturity);
+    return {Bond:name, Maturity:rbondData[name].maturity, Term:term, Yield:Number(rbondData[name].yield), AIP:px.aip, Clean:px.clean, AI:px.ai, BootstrappedPV:pv, Error:px.aip-pv, ErrorBp:(px.aip-pv)/px.aip*10000};
+  });
+}
+
+function filteredRecon(){
+  const f=id("bucketFilter").value;
+  return reconRows().filter(r=>f==="ALL" || bucket(r.Term)===f);
+}
+
+function renderAll(){
+  buildDailyCurve();
+  const rows=reconRows(), sel=selected(), srow=rows.find(r=>r.Bond===sel);
+  id("kTrade").textContent=tradeDate();
+  id("kSettle").textContent=settleDate();
+  const maxErr=Math.max(...rows.map(r=>Math.abs(r.Error)));
+  id("kMaxErr").textContent=num(maxErr,8);
+  id("kMaxErr").style.color=maxErr<1e-5?"var(--green)":maxErr<0.001?"var(--amber)":"var(--red)";
+  id("kSelErr").textContent=num(srow.Error,8);
+  id("kSelErr").style.color=Math.abs(srow.Error)<1e-5?"var(--green)":Math.abs(srow.Error)<0.001?"var(--amber)":"var(--red)";
+  renderCharts();
+  renderTables();
+  renderSelectedBond();
+}
+
+function renderSelectedBond(){
+  const name=selected(), px=rBondPrice(name), rows=pvRowsForBond(name), pv=rows.reduce((s,r)=>s+r.PVCashflow,0), err=px.aip-pv;
+  const cls=Math.abs(err)<1e-5?"ok":Math.abs(err)<0.001?"warn":"bad";
+  id("selectedStatus").className="status "+cls;
+  id("selectedStatus").innerHTML=`<b>${name} bootstrap target:</b> Σ future CF × bootstrapped DF(settlement→CF) = ${num(pv,8)} versus BESA AIP = ${num(px.aip,8)}. Error = <b>${num(err,10)}</b>. Settlement date = ${settleDate()}.`;
+
+  id("selectedMetrics").innerHTML=`
+    <div class="kpi"><div class="k">BESA AIP</div><div class="v">${num(px.aip,6)}</div><div class="s">all-in from MTM yield</div></div>
+    <div class="kpi"><div class="k">Bootstrapped PV</div><div class="v">${num(pv,6)}</div><div class="s">sum product</div></div>
+    <div class="kpi"><div class="k">Clean / AI</div><div class="v">${num(px.clean,6)}</div><div class="s">AI ${num(px.ai,6)} · ${px.aidays} days</div></div>`;
+
+  const view=id("cfView").value;
+  let tableRows=rows;
+  if(view==="all"){
+    const futureMap=new Map(rows.map(r=>[r.CashflowDate,r]));
+    tableRows=rbondData[name].coupon_dates.map(ds=>futureMap.get(ds)||{Bond:name,CashflowDate:ds,YearFromSettlement:tFromSettle(ds),CouponCF:0,PrincipalCF:0,Cashflow:0,DiscountFactor:"",PVCashflow:0,CumPV:""});
+  }
+  id("cashflowTable").innerHTML="<thead><tr><th>#</th><th>Date</th><th>Years</th><th>Coupon</th><th>Principal</th><th>Total CF</th><th>DF</th><th>PV</th><th>Cum PV</th></tr></thead><tbody>"+
+    tableRows.map((r,i)=>`<tr><td>${i+1}</td><td>${r.CashflowDate}</td><td>${num(r.YearFromSettlement,6)}</td><td>${num(r.CouponCF,5)}</td><td>${num(r.PrincipalCF,5)}</td><td>${num(r.Cashflow,5)}</td><td>${r.DiscountFactor===""?"":num(r.DiscountFactor,10)}</td><td>${num(r.PVCashflow,8)}</td><td>${r.CumPV===""?"":num(r.CumPV,8)}</td></tr>`).join("")+"</tbody>";
+
+  drawColumn("cfPvChart", rows.map(r=>r.CashflowDate), rows.map(r=>r.PVCashflow), "PV by CF date", "cyan", false);
+  drawLine("cumPvChart", rows.map(r=>r.CashflowDate), rows.map(r=>r.CumPV), "Cumulative PV", "amber", px.aip);
+}
+
+function selectBondFromMonitor(name){
+  const sel = id("bondSelect");
+  if (!sel) return;
+  sel.value = name;
+  renderAll();
+  const panel = document.getElementById("selectedStatus");
+  if (panel) panel.scrollIntoView({behavior:"smooth", block:"center"});
+}
+
+function renderTables(){
+  const rows=filteredRecon();
+  id("reconTable").innerHTML="<thead><tr><th>Bond</th><th>AIP</th><th>Bootstrapped PV</th><th>AIP-PV</th><th>Error bp</th><th>Clean</th><th>AI</th></tr></thead><tbody>"+
+    rows.map(r=>`<tr><td><span class="badge">${r.Bond}</span></td><td>${num(r.AIP,6)}</td><td>${num(r.BootstrappedPV,6)}</td><td class="${Math.abs(r.Error)<1e-5?'green':'red'}">${num(r.Error,10)}</td><td>${num(r.ErrorBp,6)}</td><td>${num(r.Clean,6)}</td><td>${num(r.AI,6)}</td></tr>`).join("")+"</tbody>";
+
+  id("bondTable").innerHTML="<thead><tr><th>Bond</th><th>Mat</th><th>Term</th><th>Coupon</th><th>Yield</th><th>AIP</th><th>Clean</th><th></th></tr></thead><tbody>"+
+    rows.map(r=>`<tr><td>${r.Bond}</td><td>${r.Maturity}</td><td>${num(r.Term,2)}</td><td>${pct(rbondData[r.Bond].coupon)}</td><td class="green">${pct(r.Yield)}</td><td>${num(r.AIP,5)}</td><td>${num(r.Clean,5)}</td><td><button class="secondary" onclick="selectBondFromMonitor('${r.Bond}')">Select</button></td></tr>`).join("")+"</tbody>";
+
+  id("nodeTable").innerHTML="<thead><tr><th>Node</th><th>Type</th><th>Term</th><th>DF</th><th>Zero %</th></tr></thead><tbody>"+
+    nodes.map(n=>`<tr><td>${n.label}</td><td>${n.type}</td><td>${num(n.t,6)}</td><td>${num(n.df,10)}</td><td>${n.t>0?num(-Math.log(n.df)/n.t*100,6):""}</td></tr>`).join("")+"</tbody>";
+
+  const excl = excludedBondNames().map(name => {
+    const px = rBondPrice(name);
+    const pv = pvWithTrial(name, null, null);
+    return {Bond:name, Maturity:rbondData[name].maturity, Yield:Number(rbondData[name].yield), AIP:px.aip, PV_using_R2048_curve:pv, Difference:px.aip-pv};
+  });
+  id("excludedTable").innerHTML="<thead><tr><th>Bond</th><th>Maturity</th><th>Yield</th><th>BESA AIP</th><th>PV on R2048 curve</th><th>AIP-PV</th><th>Status</th></tr></thead><tbody>"+
+    excl.map(r=>`<tr><td>${r.Bond}</td><td>${r.Maturity}</td><td>${pct(r.Yield)}</td><td>${num(r.AIP,6)}</td><td>${num(r.PV_using_R2048_curve,6)}</td><td>${num(r.Difference,6)}</td><td class="amber">Excluded from bootstrap</td></tr>`).join("")+"</tbody>";
+
+  
+  id("failedTable").innerHTML="<thead><tr><th>Bond</th><th>Maturity</th><th>Term</th><th>AIP</th><th>PV @ Low DF</th><th>PV @ Max Monotone DF</th><th>Prev Node</th><th>Prev DF</th><th>Status</th></tr></thead><tbody>"+
+    failedNodes.map(r=>`<tr><td>${r.Bond}</td><td>${r.Maturity}</td><td>${num(r.Term,6)}</td><td>${num(r.AIP,6)}</td><td>${r.PV_at_LowDF===undefined?"":num(r.PV_at_LowDF,6)}</td><td>${r.PV_at_MaxMonotoneDF===undefined?"":num(r.PV_at_MaxMonotoneDF,6)}</td><td>${r.PreviousNode||""}</td><td>${r.PreviousDF===undefined?"":num(r.PreviousDF,10)}</td><td class="red">${r.Status}</td></tr>`).join("")+"</tbody>";
+
+  const step=Math.max(1,Math.floor(dailyCurve.length/360)), dr=dailyCurve.filter((_,i)=>i%step===0);
+  id("dfTable").innerHTML="<thead><tr><th>Date</th><th>Year</th><th>Zero %</th><th>DF</th></tr></thead><tbody>"+
+    dr.map(r=>`<tr><td>${r.Date}</td><td>${num(r.YearFraction,6)}</td><td>${num(r.ZeroRatePct,6)}</td><td>${num(r.DiscountFactor,10)}</td></tr>`).join("")+"</tbody>";
+}
+
+function renderCharts(){
+  const rows=filteredRecon();
+  drawLine("zeroChart", dailyCurve.map(r=>r.Date), dailyCurve.map(r=>r.ZeroRatePct), "Spot zero %", "blue");
+  drawLine("dfChart", dailyCurve.map(r=>r.Date), dailyCurve.map(r=>r.DiscountFactor), "Discount factor", "green");
+  drawTwoLine("aipPvChart", rows.map(r=>r.Bond), rows.map(r=>r.AIP), rows.map(r=>r.BootstrappedPV), "AIP", "Bootstrapped PV");
+  drawColumn("errChart", rows.map(r=>r.Bond), rows.map(r=>r.Error), "AIP - PV", "orange", true);
+}
+
+// SVG chart helpers
+function base(svgId){const svg=id(svgId), w=svg.clientWidth||800,h=svg.clientHeight||330;svg.setAttribute("viewBox",`0 0 ${w} ${h}`);svg.innerHTML="";rect(svg,0,0,w,h,"#050505");return {svg,w,h,L:54,R:18,T:22,B:42}}
+function col(c){return c==="green"?"#00ff85":c==="cyan"?"#00d7ff":c==="amber"?"#ffbf00":c==="orange"?"#ff8a00":c==="blue"?"#4ea1ff":"#fff"}
+function rect(svg,x,y,w,h,fill){const r=document.createElementNS("http://www.w3.org/2000/svg","rect");r.setAttribute("x",x);r.setAttribute("y",y);r.setAttribute("width",w);r.setAttribute("height",h);r.setAttribute("fill",fill);svg.appendChild(r)}
+function line(svg,x1,y1,x2,y2,stroke,sw=1){const l=document.createElementNS("http://www.w3.org/2000/svg","line");l.setAttribute("x1",x1);l.setAttribute("y1",y1);l.setAttribute("x2",x2);l.setAttribute("y2",y2);l.setAttribute("stroke",stroke);l.setAttribute("stroke-width",sw);svg.appendChild(l)}
+function text(svg,x,y,t,fill="#aaa",size=11,anchor="start"){const e=document.createElementNS("http://www.w3.org/2000/svg","text");e.setAttribute("x",x);e.setAttribute("y",y);e.setAttribute("fill",fill);e.setAttribute("font-size",size);e.setAttribute("text-anchor",anchor);e.textContent=t;svg.appendChild(e)}
+function poly(svg,pts,stroke){const p=document.createElementNS("http://www.w3.org/2000/svg","polyline");p.setAttribute("points",pts);p.setAttribute("fill","none");p.setAttribute("stroke",stroke);p.setAttribute("stroke-width","2.2");svg.appendChild(p)}
+function range(vals){
+  let mn=Math.min(...vals),mx=Math.max(...vals);
+  if(mn===mx){mn-=1;mx+=1}
+  const p=(mx-mn)*.08;
+  let lo=mn-p, hi=mx+p;
+  if(mn>=0 && lo<0) lo=0;
+  return [lo,hi];
+}
+function axes(c,mn,mx){const {svg,w,h,L,R,T,B}=c;for(let i=0;i<=5;i++){const y=T+(h-T-B)*i/5;line(svg,L,y,w-R,y,"#202020");text(svg,8,y+4,(mx-(mx-mn)*i/5).toFixed(4),"#888",11)}}
+function drawLine(svgId, labels, vals, name, color, ref=null){
+  const c=base(svgId), {svg,w,h,L,R,T,B}=c; const step=Math.max(1,Math.floor(vals.length/650)); vals=vals.filter((_,i)=>i%step===0); labels=labels.filter((_,i)=>i%step===0);
+  let [mn,mx]=range(ref===null?vals:vals.concat([ref]));
+  if(String(name).toLowerCase().includes("discount")) { mn = 0; mx = Math.min(1.05, Math.max(1.01, Math.max(...vals)*1.02)); }
+  axes(c,mn,mx);
+  const pts=vals.map((v,i)=>{const x=L+(w-L-R)*i/(vals.length-1||1), y=h-B-(h-T-B)*(v-mn)/(mx-mn);return `${x},${y}`;}).join(" ");
+  poly(svg,pts,col(color)); text(svg,L,T-6,name,col(color),12); text(svg,L,h-14,labels[0]||"","#888",10); text(svg,w-R,h-14,labels.at(-1)||"","#888",10,"end");
+  if(ref!==null){const y=h-B-(h-T-B)*(ref-mn)/(mx-mn);line(svg,L,y,w-R,y,"#ff4b4b",1.4);text(svg,w-R,y-4,"AIP "+num(ref,4),"#ff4b4b",11,"end")}
+}
+function drawTwoLine(svgId, labels, v1, v2, n1, n2){
+  const c=base(svgId), {svg,w,h,L,R,T,B}=c; const [mn,mx]=range(v1.concat(v2)); axes(c,mn,mx);
+  function pts(vals){return vals.map((v,i)=>{const x=L+(w-L-R)*i/(vals.length-1||1), y=h-B-(h-T-B)*(v-mn)/(mx-mn);return `${x},${y}`;}).join(" ")}
+  poly(svg,pts(v1),"#ffbf00"); poly(svg,pts(v2),"#00d7ff"); text(svg,L,T-6,n1,"#ffbf00",12); text(svg,L+80,T-6,n2,"#00d7ff",12);
+  labels.forEach((lab,i)=>{if(i%Math.ceil(labels.length/8)===0)text(svg,L+(w-L-R)*i/(labels.length-1||1),h-14,lab,"#888",10,"middle")})
+}
+function drawColumn(svgId, labels, vals, name, color, zero=false){
+  const c=base(svgId), {svg,w,h,L,R,T,B}=c; const [mn,mx]=range(zero?vals.concat([0]):vals); axes(c,mn,mx);
+  const n=vals.length,bw=(w-L-R)/Math.max(n,1)*.72, zeroY=h-B-(h-T-B)*(0-mn)/(mx-mn); if(zero)line(svg,L,zeroY,w-R,zeroY,"#777");
+  vals.forEach((v,i)=>{const x=L+(w-L-R)*(i+.5)/n-bw/2,y=h-B-(h-T-B)*(v-mn)/(mx-mn),baseY=zero?zeroY:h-B;rect(svg,x,Math.min(y,baseY),bw,Math.abs(baseY-y),v<0?"#ff4b4b":col(color));if(i%Math.ceil(n/8)===0)text(svg,x+bw/2,h-14,labels[i],"#888",10,"middle")});
+  text(svg,L,T-6,name,col(color),12);
+}
+
+function toCSV(rows){if(!rows.length)return "";const k=Object.keys(rows[0]);return k.join(",")+"\n"+rows.map(r=>k.map(x=>JSON.stringify(r[x]??"")).join(",")).join("\n")}
+function download(name,text){const b=new Blob([text],{type:"text/csv"}),u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download=name;a.click();URL.revokeObjectURL(u)}
+function exportCSV(type){
+  if(type==="df")return download("zar_true_bootstrap_daily_dfs.csv",toCSV(dailyCurve));
+  if(type==="recon")return download("zar_true_bootstrap_reconciliation.csv",toCSV(reconRows()));
+  if(type==="cashflows")return download("zar_selected_cashflow_pv.csv",toCSV(pvRowsForBond(selected())));
+  if(type==="nodes")return download("zar_true_bootstrap_nodes.csv",toCSV(nodes));
+}
+window.addEventListener("resize",renderCharts);
+init();
+</script>
+</body>
+</html>
